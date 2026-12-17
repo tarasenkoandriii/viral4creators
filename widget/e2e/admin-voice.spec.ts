@@ -136,6 +136,66 @@ test.beforeEach(async () => {
   await mock('admin-reset');
 });
 
+test('shows live speech transcript before the staff chat reply and reports an unavailable session', async ({
+  page,
+}) => {
+  await vcSet({ mode: 'on' });
+  await page.route('**/assist-admin/v1/voice-control', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), voice: true },
+    });
+  });
+  await page.route('**/v1/voice.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export function createVoice() {
+        return {
+          canRecord: () => true,
+          record: (_limits, _level, done) => {
+            queueMicrotask(() => done({ reason: 'ok', blob: new Blob(['test'], { type: 'audio/webm' }) }));
+            return { stop() {}, cancel() {} };
+          }
+        };
+      }`,
+    })
+  );
+  const transcript = 'Де знаходяться голосові налаштування?';
+  let voiceRequests = 0;
+  await page.route('**/assist-admin/v1/voice', (route) =>
+    ++voiceRequests === 1
+      ? route.fulfill({ json: { text: transcript } })
+      : route.fulfill({ status: 409, json: { code: 'ADMIN_VC_OFF' } })
+  );
+  let releaseChat = () => {};
+  const chatGate = new Promise<void>((resolve) => {
+    releaseChat = resolve;
+  });
+  await page.route('**/assist-admin/v1/chat', async (route) => {
+    await chatGate;
+    await route.continue();
+  });
+  await page.goto(adminPage(newPk(), 'emp-transcript'));
+  const f = await frameOf(page);
+  const mic = f.getByRole('button', { name: 'Сказати команду' });
+  const status = f.locator('.wa-voice-status');
+  try {
+    await mic.click();
+    await expect(status).toHaveText('Розпізнано: ' + transcript);
+    await expect(f.locator('.wa-ai')).toHaveCount(0);
+    await expect(f.locator('.wa-me')).toHaveCount(1);
+  } finally {
+    releaseChat();
+  }
+  await expect(f.locator('.wa-ai')).toHaveCount(1);
+  await mic.click();
+  await expect(status).toContainText(
+    'Голосовий режим недоступний у цій сесії.'
+  );
+  await expect(f.locator('.wa-me')).toHaveCount(1);
+});
+
 test('строгий CSP + TT: команда набором заполняет поле; строки таблиц с ПД не в снимке, названный номер — в снимке', async ({
   page,
 }) => {
