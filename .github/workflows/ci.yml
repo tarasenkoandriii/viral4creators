@@ -421,7 +421,7 @@ jobs:
     name: widget (виджет помощника) — типы, линт, тесты, сборка, размер, e2e
     needs: changes
     if: needs.changes.outputs.widget == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -525,7 +525,7 @@ jobs:
     name: sites-landing — типы, линт, тесты, сборка, e2e виджета, Lighthouse, axe
     needs: changes
     if: needs.changes.outputs.sites_landing == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     env:
       # Временный домен лендинга (doc/DEPLOYMENT.md §6.0): сборке нужен абсолютный адрес.
       SITE_URL: https://assist.viral4creators.app
