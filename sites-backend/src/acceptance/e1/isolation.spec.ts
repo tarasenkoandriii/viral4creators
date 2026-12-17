@@ -339,6 +339,52 @@ if (!RAW_URL) {
       ).toBe(true);
     });
 
+    it('publishes one staff-only text chunk after repeated billing failures', async () => {
+      const c = await createSite(h);
+      const src = await h.prisma.assistAdminSource.create({
+        data: { ...ctxOf(c), kind: 'file', title: 'guide.txt' },
+      });
+      const query = 'Де знайти помічника співробітника?';
+      const text = 'Відкрийте помічника співробітника в розділі Управління.';
+      const embed = jest
+        .spyOn(h.embedder, 'embed')
+        .mockRejectedValue({ status: 402 });
+      try {
+        for (let i = 0; i < 2; i++) {
+          const version = await h.admin.indexDocuments(
+            ctxOf(c),
+            src.id,
+            [
+              {
+                kind: 'file',
+                ref: 'guide.txt',
+                lang: 'uk',
+                blocks: [{ t: 'p', text, path: [] }],
+              },
+            ],
+            { trigger: 'document', replaceAll: true },
+          );
+          expect(version.status).toBe('published');
+        }
+        const hits = await h.admin.search({ siteId: c.siteId, query });
+        expect(hits).toHaveLength(1);
+        expect(hits[0]).toMatchObject({ text, vectorRank: null });
+        expect(
+          await h.prisma.assistAdminChunk.count({
+            where: { siteId: c.siteId },
+          }),
+        ).toBe(1);
+        expect(await h.site.search({ siteId: c.siteId, query })).toEqual([]);
+        expect(
+          (await h.admin.search({ siteId: B.siteId, query })).some(
+            (hit) => hit.text === text,
+          ),
+        ).toBe(false);
+      } finally {
+        embed.mockRestore();
+      }
+    }, 30000);
+
     it('сырой SQL поиска не выходит за siteId: чужой siteId — пустая выдача', async () => {
       const hits = await h.site.search({
         siteId: `nope-${randomUUID()}`,

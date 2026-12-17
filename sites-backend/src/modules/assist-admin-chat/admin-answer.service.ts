@@ -31,6 +31,8 @@ import {
   unsupportedNumbers,
 } from '../assist-knowledge-core/answer/sanitize';
 import { parseModelJson } from '../assist-knowledge-core/answer/answer-engine';
+import { normalizeChunkText } from '../assist-knowledge-core/hashing';
+import { queryTerms } from '../assist-knowledge-core/store';
 import type { SearchHit } from '../assist-knowledge-core/types';
 import { AdminKnowledgeService } from '../assist-admin-knowledge/admin-knowledge.service';
 import {
@@ -108,6 +110,54 @@ interface TurnAcc {
   inTokens: number;
   outTokens: number;
   cost: number;
+}
+
+// Only quote published, non-UGC staff knowledge. Never synthesize an
+// action, use tool output or fall back after a model safety refusal.
+function directAnswer(
+  question: string,
+  hits: SearchHit[],
+  kind: 'faq' | 'file',
+) {
+  const clean = (s: string) =>
+    normalizeChunkText(s)
+      .toLowerCase()
+      .replace(/[?!.]+$/, '');
+  const terms = queryTerms(question).filter((t) => t.length >= 4);
+  for (const hit of hits) {
+    if (hit.ugc || hit.sourceType !== kind) continue;
+    let body: string;
+    if (kind === 'faq') {
+      const [header, ...lines] = hit.text.split('\n');
+      const title = normalizeChunkText(hit.title ?? '');
+      if (!title || !lines.length) continue;
+      const alternatives =
+        header.startsWith(title + ' (') && header.endsWith(')')
+          ? header.slice(title.length + 2, -1).split(' / ')
+          : [];
+      if (![title, ...alternatives].some((q) => clean(q) === clean(question)))
+        continue;
+      body = lines.join('\n');
+    } else {
+      if (!hit.textRank || terms.length < 3) continue;
+      const words = clean(hit.text).match(/[\p{L}\p{N}]+/gu) ?? [];
+      const matches = terms.filter((t) =>
+        words.some(
+          (w) => w === t || (t.length >= 7 && w.startsWith(t.slice(0, -2))),
+        ),
+      );
+      if (matches.length < Math.max(3, terms.length * 0.6)) continue;
+      body = hit.text;
+    }
+    const text = sanitizeAnswerText(maskSensitiveEcho(body), new Set());
+    if (text)
+      return {
+        text,
+        sources: [{ n: 1, url: hit.url, title: hit.title }],
+        flags: [kind === 'faq' ? 'exact_faq' : 'file_excerpt'],
+      };
+  }
+  return null;
 }
 
 @Injectable()
@@ -341,6 +391,9 @@ export class AdminAnswerService {
       input.ctx.siteId,
       input.role,
     );
+    const knowledgeOnly = !tools.length && !actions.length;
+    const faq = knowledgeOnly && directAnswer(input.question, hits, 'faq');
+    if (faq) return base(faq.text, 'knowledge', faq);
     const data: DataBlock[] = [];
     const summaries: ToolSummary[] = [];
     let proposal: { text: string; view: ProposalView } | null = null;
@@ -483,6 +536,10 @@ export class AdminAnswerService {
       });
     } catch (e) {
       if (e instanceof TextModelError) {
+        if (knowledgeOnly && e.kind === 'unavailable') {
+          const excerpt = directAnswer(input.question, hits, 'file');
+          if (excerpt) return base(excerpt.text, 'knowledge', excerpt);
+        }
         // Запасной модели для «Админки» нет (§5.7: tool-calling на запасной
         // модели выключен) — честное «недоступен».
         return base(ADMIN_TEXT.modelDown[lang], 'error', {

@@ -3,6 +3,7 @@ export type AdminLang = 'uk' | 'ru' | 'en';
 
 export interface AdminTexts {
   title: string;
+  source: string;
   close: string;
   placeholder: string;
   send: string;
@@ -51,6 +52,7 @@ export interface AdminTexts {
 export const T: Record<AdminLang, AdminTexts> = {
   uk: {
     title: 'Помічник співробітника',
+    source: 'Джерело',
     close: 'Закрити',
     placeholder: 'Питання про регламент, замовлення…',
     send: 'Надіслати',
@@ -96,6 +98,7 @@ export const T: Record<AdminLang, AdminTexts> = {
   },
   ru: {
     title: 'Помощник сотрудника',
+    source: 'Источник',
     close: 'Закрыть',
     placeholder: 'Вопрос о регламенте, заказе…',
     send: 'Отправить',
@@ -141,6 +144,7 @@ export const T: Record<AdminLang, AdminTexts> = {
   },
   en: {
     title: 'Staff assistant',
+    source: 'Source',
     close: 'Close',
     placeholder: 'Ask about a policy or an order…',
     send: 'Send',

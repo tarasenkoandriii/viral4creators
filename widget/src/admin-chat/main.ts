@@ -43,6 +43,7 @@ interface Msg {
   role: 'employee' | 'assistant';
   text: string;
   answerPath: string | null;
+  sources?: Array<{ n: number; title: string | null }>;
   rating: number | null;
   /** Э8: карточка подтверждения при этом сообщении. */
   proposalId?: string | null;
@@ -397,6 +398,16 @@ function renderMessages() {
     for (const para of m.text.split(/\n{2,}/))
       row.appendChild(el('p', '', para));
     if (m.role === 'assistant') {
+      for (const source of m.sources ?? []) {
+        if (source.title)
+          row.appendChild(
+            el(
+              'small',
+              'wa-source',
+              `${t().source} [S${source.n}] · ${source.title}`
+            )
+          );
+      }
       const fb = el('div', 'wa-fb');
       const up = el('button', m.rating === 1 ? 'on' : '', '👍');
       const down = el('button', m.rating === -1 ? 'on' : '', '👎');
