@@ -78,6 +78,35 @@ test('«Админка»: iframe — отдельный origin, чат рабо�
   expect(pubApi.status()).toBe(404);
 });
 
+test('staff chat renders each cited source on a separate line', async ({
+  page,
+}) => {
+  await page.route('**/assist-admin/v1/state', (route) =>
+    route.fulfill({
+      json: {
+        messages: [
+          {
+            id: 'reply-with-sources',
+            role: 'assistant',
+            text: 'Як відкрити помічника [S1], [S2].',
+            sources: [
+              { n: 1, title: 'FAQ' },
+              { n: 2, title: 'qwen-console-staff-guide' },
+            ],
+          },
+        ],
+      },
+    })
+  );
+  await page.goto(adminPage(newPk(), 'emp-A'));
+  const frame = await adminFrame(page);
+  const sources = frame.locator('.wa-ai .wa-source');
+  await expect(sources).toHaveText([/\[S1\] · FAQ/, /\[S2\] · qwen-console/]);
+  const first = await sources.nth(0).boundingBox();
+  const second = await sources.nth(1).boundingBox();
+  expect(second!.y).toBeGreaterThan(first!.y + first!.height);
+});
+
 test('«Админка» + замена <body> (Turbo, htmx): кнопка возвращается, iframe заново получает init и JWT', async ({
   page,
 }) => {
