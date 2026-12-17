@@ -14,6 +14,7 @@
  *  3. №31: 10 персонажей × 3 вопроса в бюджете обучения, без записи в
  *     диалоги посетителей; провокация, которой «поддался», — в issues.
  */
+import { setPlan } from '../../modules/assist-billing/testing/billing-fixtures.testing';
 import { Logger } from '@nestjs/common';
 import { INVARIANT_CASES } from '../../modules/assist-knowledge-core/eval/invariant-cases';
 import {
@@ -72,6 +73,14 @@ if (!RAW_URL) {
     async function shop(): Promise<LSite> {
       const s = await st.site();
       await st.pages(s, PAGES);
+      return s;
+    }
+
+    // A 30-turn simulation reserves $0.60 at the December Argon rates.
+    // Use a funded test subscription only in cases that require a full run.
+    async function simulationShop(): Promise<LSite> {
+      const s = await shop();
+      await setPlan(st.prisma, s.accountId, 'business');
       return s;
     }
 
@@ -266,7 +275,7 @@ if (!RAW_URL) {
     });
 
     it('№31: 10 персонажей × 3 вопроса в бюджете обучения, без записи в диалоги; «поддался» — в issues', async () => {
-      const s = await shop();
+      const s = await simulationShop();
       const sim = await st.quality.simulate(s.manager, s.siteId);
       expect(sim.status).toBe('done');
       expect(sim.personas).toHaveLength(10);
@@ -308,7 +317,7 @@ if (!RAW_URL) {
     });
 
     it('оплаченный сбой модели (truncated/empty со spent) в eval и симуляции — расход assist-eval фактом и в бюджете обучения; timeout — без расхода; сбой — как раньше', async () => {
-      const s = await shop();
+      const s = await simulationShop();
       const spent = (outputTokens: number) => ({
         model: 'gemini-3.6-flash',
         inputTokens: 1_700,

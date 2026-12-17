@@ -164,6 +164,8 @@ function faqRef(id: string): string {
 function permanentFailure(e: unknown): string | null {
   if (e instanceof DocumentParseError) return e.message;
   const code = e1CodeOf(e);
+  if (code === 'LEARNING_BUDGET_EXHAUSTED')
+    return 'Исчерпан бюджет обучения. Повторите обработку после восстановления лимита.';
   if (code && code.startsWith('DOCUMENT_')) return (e as Error).message;
   return null;
 }
@@ -412,8 +414,9 @@ export class ModeKnowledgeCore {
         'Тип загруженного файла не совпадает с заявленным',
       );
     }
-    const saved = await this.rows(m).source.update({
-      where: { id: sid },
+    // A concurrent retry must not reset an acquired lease or reactivate a disabled file.
+    await this.rows(m).source.updateMany({
+      where: { id: sid, siteId, status: src.status, updatedAt: src.updatedAt },
       data: {
         status: 'processing',
         error: null,
@@ -421,7 +424,7 @@ export class ModeKnowledgeCore {
         attempts: 0,
       },
     });
-    return sourceView(saved);
+    return sourceView(await this.requireSource(m, siteId, sid));
   }
 
   async patchSource(
@@ -1470,6 +1473,7 @@ export class ModeKnowledgeCore {
       return true;
     } catch (e) {
       const permanent = permanentFailure(e);
+      const provider = e1CodeOf(e) === 'INDEX_PROVIDER_UNAVAILABLE';
       const giveUp = permanent !== null || attempt >= PROCESS_MAX_ATTEMPTS;
       if (!permanent) {
         this.logger.warn(
@@ -1483,7 +1487,9 @@ export class ModeKnowledgeCore {
               status: 'failed',
               error:
                 permanent ??
-                'Не удалось обработать источник — попробуйте позже',
+                (provider
+                  ? 'Сервис индексации недоступен. Повторите обработку позже.'
+                  : 'Не удалось завершить обработку и индексацию. Повторите попытку.'),
               lockedUntil: null,
             }
           : // Повтор — следующим тиком после паузы (lease и есть пауза).

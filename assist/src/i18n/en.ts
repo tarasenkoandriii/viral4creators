@@ -393,6 +393,8 @@ export const appEn: AppDictionary = {
     VERSION_NOT_HELD:
       'This version is no longer on hold — refresh the list of versions.',
     HOT_PAGES_LIMIT: 'There can be at most 10 hot pages.',
+    INDEX_PROVIDER_UNAVAILABLE:
+      'Indexing is unavailable. Please try again later.',
     LEARNING_BUDGET_EXHAUSTED:
       'This month’s learning budget is used up — changes will apply next month.',
     URL_INVALID:

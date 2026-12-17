@@ -28,6 +28,7 @@ export const KNOWLEDGE_ERROR_CODES = [
   'VERSION_NOT_ROLLBACKABLE',
   'VERSION_NOT_HELD',
   'HOT_PAGES_LIMIT',
+  'INDEX_PROVIDER_UNAVAILABLE',
   'LEARNING_BUDGET_EXHAUSTED',
   // Сверх контракта — добавили K3 (`documents/errors.ts`, E1Code) и K2
   // (`KNOWLEDGE_BUSY` в indexer.ts); тест сверяет с их файлами.

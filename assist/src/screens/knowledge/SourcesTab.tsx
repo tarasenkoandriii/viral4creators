@@ -77,6 +77,14 @@ export function SourcesTab({
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
+  const pending = sources.data?.some((s) => s.status === 'processing');
+  const reload = sources.reload;
+  useEffect(() => {
+    if (!pending || sources.loading) return;
+    const timer = window.setTimeout(reload, 15000);
+    return () => window.clearTimeout(timer);
+  }, [pending, sources.loading, reload]);
+
   async function act(key: string, fn: () => Promise<unknown>, ok?: string) {
     setBusy(key);
     setNotice(null);
@@ -112,6 +120,7 @@ export function SourcesTab({
               busy={busy}
               open={open === s.id}
               onToggleOpen={() => setOpen(open === s.id ? null : s.id)}
+              onRetry={() => act(s.id, () => client.uploaded(s.id))}
               onStatus={(status) =>
                 act(s.id, () => client.patchSource(s.id, { status }))
               }
@@ -141,6 +150,7 @@ function SourceRow({
   busy,
   open,
   onToggleOpen,
+  onRetry,
   onStatus,
   onDelete,
   children,
@@ -149,11 +159,12 @@ function SourceRow({
   busy: string | null;
   open: boolean;
   onToggleOpen: () => void;
+  onRetry: () => void;
   onStatus: (st: 'active' | 'disabled') => void;
   onDelete: () => void;
   children?: ReactNode;
 }) {
-  const { locale } = useKit();
+  const { locale, dict } = useKit();
   const { appDict } = useAssist();
   const t = appDict.knowledge.sources;
   const urls = s.kind === 'url' ? sourceUrls(s) : [];
@@ -193,6 +204,11 @@ function SourceRow({
         >
           {open ? t.hideDocs : t.showDocs}
         </Button>
+        {s.kind === 'file' && s.status === 'failed' && (
+          <Button variant="outline" loading={busy === s.id} onClick={onRetry}>
+            {dict.common.retry}
+          </Button>
+        )}
         {!managedByApi &&
           (s.status === 'active' || s.status === 'disabled') && (
             <Button

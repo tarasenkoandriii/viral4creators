@@ -26,6 +26,7 @@
  */
 import { HttpStatus, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
+import { providerErrorStatus } from '../../common/provider-error-status';
 import { KNOWLEDGE_DEFAULTS } from '../../config/assist-defaults';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SitesDb } from '../../prisma/sites-db.service';
@@ -1800,14 +1801,38 @@ export class KnowledgeIndexer {
     );
     let embedded: { model: string; inputTokens: number } | null = null;
     if (toEmbed.length) {
-      const r = await this.deps.embedder.embed(
-        toEmbed.map((f) => embeddingText(f.sourceType, f.draft.text)),
-        'document',
-      );
-      toEmbed.forEach((f, i) => (f.vector = r.vectors[i]));
-      embedded = { model: r.model, inputTokens: r.inputTokens };
-    } else if (est) {
-      // Нечего эмбеддить (не бывает: резерв — только под эмбеддинг) — вернуть.
+      try {
+        const r = await this.deps.embedder.embed(
+          toEmbed.map((f) => embeddingText(f.sourceType, f.draft.text)),
+          'document',
+        );
+        toEmbed.forEach((f, i) => (f.vector = r.vectors[i]));
+        embedded = { model: r.model, inputTokens: r.inputTokens };
+      } catch (error) {
+        const status = providerErrorStatus(error);
+        this.logger.warn(
+          `Embedding version=${B} trigger=${st.trigger} status=${status}`,
+        );
+        // Only staff-authored files and FAQs may publish via FTS on billing denial.
+        // Keep the real NULL vector and release the reservation below.
+        if (
+          status !== '402' ||
+          this.tables.mode !== 'admin' ||
+          !['faq', 'document'].includes(st.trigger) ||
+          !toEmbed.every(
+            (f) => f.sourceType === 'file' || f.sourceType === 'faq',
+          )
+        ) {
+          if (status === 'unknown') throw error;
+          throw knowledgeError(
+            'INDEX_PROVIDER_UNAVAILABLE',
+            'Сервис индексации недоступен. Повторите обработку позже.',
+            503,
+          );
+        }
+      }
+    }
+    if (!embedded && est) {
       await this.deps.budget.adjust(ctx.accountId, ctx.siteId, -est);
       st.outstandingMicroUsd -= est;
       est = 0;
@@ -1848,7 +1873,7 @@ export class KnowledgeIndexer {
             if (f.quarantined) counts.quarantined++;
           }
         }
-        counts.embedded += toEmbed.length;
+        counts.embedded += embedded ? toEmbed.length : 0;
         counts.reused += reusedHere;
         const next: BuildState = {
           ...st,
@@ -1865,7 +1890,7 @@ export class KnowledgeIndexer {
     st.counts = counts;
     st.changedHashes = changedHashes;
     st.outstandingMicroUsd -= est;
-    outcome.embedded += toEmbed.length;
+    outcome.embedded += embedded ? toEmbed.length : 0;
     outcome.reused += reusedHere;
     // Факт — после записи: обрыв здесь оставит списанной оценку пачки
     // (деньги провайдеру уплачены), а не потерянный резерв.

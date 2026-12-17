@@ -16,6 +16,7 @@ import {
   usageOf,
 } from '../../modules/assist-billing/testing/billing-fixtures.testing';
 import { describeDb } from '../../modules/assist-sandbox/testing/k3-stack.testing';
+import { ChatRetention } from '../../modules/assist-site-chat/system/chat-retention.service';
 import { utcDay } from '../../modules/assist-site-chat/budget';
 import {
   ChatStack,
@@ -1009,10 +1010,17 @@ describeDb('Приёмка Э5 — голос виджета', () => {
         ipHash: 'ip',
         createdAt: new Date(Date.now() - days * 86_400_000),
       });
-      await st.owner.assistSiteSttLowTerm.createMany({
-        data: [old(31, 'a'), old(29, 'b')],
-      });
-      const rr = await st.retention.run(new Date());
+      // Other suites run global retention on the same DB. Keep the expired
+      // fixture invisible to them until this run has counted its deletion.
+      const rr = await st.owner.$transaction(
+        async (tx) => {
+          await tx.assistSiteSttLowTerm.createMany({
+            data: [old(31, 'a'), old(29, 'b')],
+          });
+          return new ChatRetention(tx as typeof st.owner).run(new Date());
+        },
+        { timeout: 60000 },
+      );
       expect(rr.sttLowTermsDeleted).toBeGreaterThanOrEqual(1);
       expect((await rows()).map((x) => x.norm).sort()).toEqual([
         'x29',

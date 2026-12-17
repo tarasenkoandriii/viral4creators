@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * E2E виджета в песочнице (W1): Chromium из /opt/pw-browsers
- * (PLAYWRIGHT_BROWSERS_PATH; ревизия 1194 = @playwright/test 1.56.1).
+ * (PLAYWRIGHT_BROWSERS_PATH; версия Chromium из @playwright/test).
  *
  * Стенд — `e2e/stand/server.ts`: origin виджета localhost:5181 (dist/v1 +
  * HTML iframe с CSP + мок API W2, или прокси на sites-backend при
