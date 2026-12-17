@@ -116,6 +116,9 @@
     "@vercel/blob": {
       "undici": "^6.29.1"
     },
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
   }
 }
