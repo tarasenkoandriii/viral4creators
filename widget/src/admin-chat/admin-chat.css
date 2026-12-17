@@ -76,6 +76,12 @@ body {
 .wa-ai {
   background: #f0f2f5;
 }
+.wa-source {
+  display: block;
+}
+.wa-source + .wa-source {
+  margin-top: 2px;
+}
 .wa-fb {
   margin-top: 4px;
 }
