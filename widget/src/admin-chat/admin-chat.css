@@ -225,6 +225,19 @@ body {
 .wa-vc-t {
   margin: 4px 0;
 }
+.wa-voice-status {
+  flex-shrink: 0;
+  max-height: 4.5em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 4px 12px;
+  color: #374151;
+  font-size: 13px;
+}
+.wa-voice-status:empty {
+  display: none;
+}
 .wa-mic {
   border: 1px solid #d1d5db;
   border-radius: 10px;

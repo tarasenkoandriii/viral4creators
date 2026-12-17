@@ -42,6 +42,12 @@ export interface VcTexts extends Pick<Dict, VcKeys> {
   mic: string;
   micStop: string;
   micDenied: string;
+  voiceRecording: string;
+  voiceTranscribing: string;
+  voiceTranscript: string;
+  voiceEmpty: string;
+  voiceFailed: string;
+  voiceSessionUnavailable: string;
   consent: string;
   consentYes: string;
   no: string;
@@ -143,6 +149,13 @@ const uk: VcTexts = {
   mic: 'Сказати команду',
   micStop: 'Закінчити',
   micDenied: 'Мікрофон недоступний — наберіть команду текстом.',
+  voiceRecording: 'Записую…',
+  voiceTranscribing: 'Розпізнаю мовлення…',
+  voiceTranscript: 'Розпізнано: {text}',
+  voiceEmpty: 'Не вдалося розпізнати мовлення. Спробуйте ще раз.',
+  voiceFailed: 'Помилка розпізнавання. Спробуйте ще раз або введіть текст.',
+  voiceSessionUnavailable:
+    'Голосовий режим недоступний у цій сесії. Для перевірки відкрийте нове посилання майстра.',
   consent:
     'Помічник може натискати кнопки цієї адмінки за вас до кінця сесії — дозволити? Кожен крок видно, «Стоп» — завжди. Видалення, скасування й повернення кліками — ніколи.',
   consentYes: 'Дозволити',
@@ -255,6 +268,13 @@ const ru: VcTexts = {
   mic: 'Сказать команду',
   micStop: 'Закончить',
   micDenied: 'Микрофон недоступен — наберите команду текстом.',
+  voiceRecording: 'Идёт запись…',
+  voiceTranscribing: 'Распознаю речь…',
+  voiceTranscript: 'Распознано: {text}',
+  voiceEmpty: 'Не удалось распознать речь. Попробуйте ещё раз.',
+  voiceFailed: 'Ошибка распознавания. Попробуйте ещё раз или введите текст.',
+  voiceSessionUnavailable:
+    'Голосовой режим недоступен в этой сессии. Для проверки откройте новую ссылку мастера.',
   consent:
     'Помощник может нажимать кнопки этой админки за вас до конца сессии — разрешить? Каждый шаг виден, «Стоп» — всегда. Удаление, отмену и возврат кликами — никогда.',
   consentYes: 'Разрешить',
@@ -366,6 +386,13 @@ const en: VcTexts = {
   mic: 'Say a command',
   micStop: 'Finish',
   micDenied: 'Microphone unavailable — type the command instead.',
+  voiceRecording: 'Recording…',
+  voiceTranscribing: 'Transcribing…',
+  voiceTranscript: 'Recognized: {text}',
+  voiceEmpty: 'No speech recognized. Try again.',
+  voiceFailed: 'Transcription failed. Try again or type your message.',
+  voiceSessionUnavailable:
+    'Voice mode is unavailable in this session. Open a new wizard link to test it.',
   consent:
     'The assistant can press buttons in this admin panel for you until the session ends — allow it? Every step is visible, “Stop” always works. Deleting, cancelling and refunds by clicks — never.',
   consentYes: 'Allow',

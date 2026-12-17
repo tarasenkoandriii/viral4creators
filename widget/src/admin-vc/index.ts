@@ -359,6 +359,12 @@ export function start(h: VcHost): VcApi {
   let rec: Recording | null = null;
   let micUsed = false;
   let micBtn: HTMLButtonElement | null = null;
+  let voiceGeneration = 0;
+  const voiceStatus = document.createElement('p');
+  voiceStatus.className = 'wa-voice-status';
+  voiceStatus.setAttribute('role', 'status');
+  voiceStatus.setAttribute('dir', 'auto');
+  h.form.before(voiceStatus);
 
   function setupMic() {
     if (!cfg || !cfg.voice || micBtn) return;
@@ -384,7 +390,8 @@ export function start(h: VcHost): VcApi {
   }
 
   function record() {
-    if (!engine || rec) return;
+    if (!engine || rec || micBtn?.disabled) return;
+    voiceStatus.textContent = t().voiceRecording;
     if (micBtn) {
       micBtn.className = 'wa-mic on';
       micBtn.setAttribute('aria-label', t().micStop);
@@ -400,10 +407,13 @@ export function start(h: VcHost): VcApi {
         }
         if (end.reason === 'error') {
           if (vt) vt.mic = end.code === 'denied' ? 'denied_user' : 'no_device';
-          h.feed('assistant', t().micDenied);
+          voiceStatus.textContent = t().micDenied;
+          ctl.speech(false);
           return;
         }
         if (end.reason !== 'ok' && end.reason !== 'max') {
+          voiceStatus.textContent =
+            end.reason === 'short' ? t().voiceEmpty : '';
           ctl.speech(false);
           return;
         }
@@ -423,17 +433,35 @@ export function start(h: VcHost): VcApi {
 
   async function heard(blob: Blob) {
     type Heard = { text?: unknown; voiceTicket?: unknown };
-    let r: Heard = {};
+    const generation = voiceGeneration;
+    let r: Heard;
+    voiceStatus.textContent = t().voiceTranscribing;
+    if (micBtn) micBtn.disabled = true;
     try {
       r = ((await call('POST', '/assist-admin/v1/voice', undefined, blob)) ||
         {}) as Heard;
-    } catch {
-      r = {};
+    } catch (error) {
+      if (generation === voiceGeneration) {
+        const code = (error as { code?: string } | null)?.code;
+        voiceStatus.textContent =
+          code === 'ADMIN_VC_OFF' || code === 'PLAN_EXPIRED'
+            ? t().voiceSessionUnavailable
+            : t().voiceFailed;
+        ctl.speech(false);
+      }
+      return;
+    } finally {
+      if (micBtn) micBtn.disabled = false;
     }
+    if (generation !== voiceGeneration) return;
     const text = typeof r.text === 'string' ? r.text.trim() : '';
     const ticket = typeof r.voiceTicket === 'string' ? r.voiceTicket : null;
-    if (vt && text) vt.mic = 'ok';
-    if (!text) return ctl.speech(false);
+    if (!text) {
+      voiceStatus.textContent = t().voiceEmpty;
+      return ctl.speech(false);
+    }
+    voiceStatus.textContent = fmt(t().voiceTranscript, { text });
+    if (vt) vt.mic = 'ok';
     if (ctl.active()) {
       prep(text);
       if (await ctl.planSpeech(text, ticket)) return;
@@ -1006,8 +1034,10 @@ export function start(h: VcHost): VcApi {
       return vcWants(text) ? take(text, 'typed', null) : false;
     },
     reset() {
+      voiceGeneration++;
       if (ctl.active()) ctl.stop('close');
       listen(false);
+      voiceStatus.textContent = '';
       vt = null;
       mc = null;
       vtRender();
