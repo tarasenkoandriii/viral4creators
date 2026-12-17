@@ -142,9 +142,10 @@ test('shows live speech transcript before the staff chat reply and reports an un
   await vcSet({ mode: 'on' });
   await page.route('**/assist-admin/v1/voice-control', async (route) => {
     const response = await route.fetch();
+    const payload = await response.json();
     await route.fulfill({
       response,
-      json: { ...(await response.json()), voice: true },
+      json: { ...payload, data: { ...payload.data, voice: true } },
     });
   });
   await page.route('**/v1/voice.js', (route) =>
